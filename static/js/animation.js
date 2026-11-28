@@ -13,60 +13,190 @@
   const canvas = document.getElementById("tunnelCanvas");
   const ctx = canvas.getContext("2d", { alpha: false });
   const replayBtn = document.getElementById("replayBtn");
+  const muteBtn = document.getElementById("muteBtn");
   const bgAudio = document.getElementById("bgMusic");
 
-  // Single persistent audio controller (standards-compliant autoplay + interaction fallback)
-  let audioStarted = false;
-  let audioAttemptInFlight = false;
-  const unlockEvents = ["pointerdown", "touchstart", "touchend", "click", "keydown"];
+  // Single persistent audio controller:
+  // 1) Try immediate unmuted autoplay on load
+  // 2) On NotAllowedError, immediately start muted autoplay from 0:00 + attempt instant unmute
+  // 3) If browser policy holds muted on cold load, any cursor move / touch / scroll / key unmutes immediately
+  let audioUnlocked = false;
+  let audioInitInFlight = false;
+  let userExplicitlyMuted = false;
+  let volumeRampRaf = 0;
+
+  const unlockEvents = [
+    "mousemove",
+    "pointermove",
+    "touchstart",
+    "touchend",
+    "scroll",
+    "keydown",
+    "pointerdown",
+    "click"
+  ];
+
+  function updateMuteUI() {
+    if (!muteBtn || !bgAudio) return;
+    const isMuted = userExplicitlyMuted || bgAudio.muted;
+    muteBtn.classList.toggle("is-muted", isMuted);
+    muteBtn.setAttribute("aria-pressed", String(isMuted));
+  }
 
   function removeAudioUnlockListeners() {
     for (let i = 0; i < unlockEvents.length; i++) {
-      window.removeEventListener(unlockEvents[i], handleUserUnlock, true);
+      window.removeEventListener(unlockEvents[i], handleAutoUnmute, true);
     }
   }
 
-  function tryStartBackgroundAudio() {
-    if (!bgAudio || audioStarted || audioAttemptInFlight) return;
-    if (!bgAudio.paused && !bgAudio.ended && bgAudio.currentTime > 0) {
-      audioStarted = true;
+  function rampVolumeToOne(durationMs = 420) {
+    if (!bgAudio) return;
+    if (volumeRampRaf) cancelAnimationFrame(volumeRampRaf);
+    const startVal = Math.max(0.05, bgAudio.volume || 0.05);
+    const startTime = performance.now();
+
+    function tick(now) {
+      if (!bgAudio || userExplicitlyMuted || bgAudio.muted) return;
+      const p = Math.min(1, (now - startTime) / durationMs);
+      bgAudio.volume = startVal + (1.0 - startVal) * p;
+      if (p < 1) {
+        volumeRampRaf = requestAnimationFrame(tick);
+      } else {
+        bgAudio.volume = 1.0;
+        volumeRampRaf = 0;
+      }
+    }
+    volumeRampRaf = requestAnimationFrame(tick);
+  }
+
+  async function tryInstantUnmute() {
+    if (!bgAudio || userExplicitlyMuted) return false;
+    bgAudio.muted = false;
+    bgAudio.volume = 0.05;
+
+    try {
+      if (bgAudio.paused) {
+        await bgAudio.play();
+      }
+      // Verify browser didn't silently re-pause upon unmuting without a user gesture
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      if (!bgAudio.paused && !bgAudio.muted) {
+        audioUnlocked = true;
+        rampVolumeToOne();
+        removeAudioUnlockListeners();
+        updateMuteUI();
+        return true;
+      }
+    } catch (_err) {
+      // Browser blocked unmute prior to user gesture
+    }
+
+    // Keep timeline moving silently in muted state until first subtle interaction
+    bgAudio.muted = true;
+    bgAudio.volume = 0;
+    if (bgAudio.paused) {
+      bgAudio.play().catch(() => {});
+    }
+    updateMuteUI();
+    return false;
+  }
+
+  async function initAutoplay() {
+    if (!bgAudio || audioInitInFlight || userExplicitlyMuted) return;
+    if (!bgAudio.paused && !bgAudio.muted) {
+      audioUnlocked = true;
       removeAudioUnlockListeners();
+      updateMuteUI();
       return;
     }
 
+    audioInitInFlight = true;
     bgAudio.loop = true;
+    bgAudio.playsInline = true;
+
+    // Step 1: Attempt direct unmuted autoplay immediately on page load
     bgAudio.muted = false;
     bgAudio.volume = 1.0;
-
     try {
-      audioAttemptInFlight = true;
-      const playPromise = bgAudio.play();
-      if (playPromise && typeof playPromise.then === "function") {
-        playPromise
-          .then(() => {
-            audioStarted = true;
-            audioAttemptInFlight = false;
-            removeAudioUnlockListeners();
-          })
-          .catch(() => {
-            audioAttemptInFlight = false;
-          });
-      } else {
-        audioStarted = true;
-        audioAttemptInFlight = false;
-        removeAudioUnlockListeners();
-      }
+      await bgAudio.play();
+      audioUnlocked = true;
+      audioInitInFlight = false;
+      removeAudioUnlockListeners();
+      updateMuteUI();
+      return;
     } catch (_err) {
-      audioAttemptInFlight = false;
+      // Step 2: Fallback to muted autoplay so timeline runs from 0:00 immediately
+    }
+
+    bgAudio.muted = true;
+    bgAudio.volume = 0;
+    try {
+      await bgAudio.play();
+      updateMuteUI();
+      // Step 3: Attempt instant unmute & volume ramp
+      await tryInstantUnmute();
+    } catch (_err2) {
+      updateMuteUI();
+    } finally {
+      audioInitInFlight = false;
     }
   }
 
-  function handleUserUnlock() {
-    tryStartBackgroundAudio();
+  function handleAutoUnmute(ev) {
+    if (userExplicitlyMuted) return;
+    if (ev && ev.type === "keydown" && (ev.key === "m" || ev.key === "M")) return;
+    if (muteBtn && ev && ev.target && muteBtn.contains(ev.target)) return;
+    if (!bgAudio) return;
+
+    if (!bgAudio.paused && !bgAudio.muted) {
+      audioUnlocked = true;
+      removeAudioUnlockListeners();
+      updateMuteUI();
+      return;
+    }
+
+    bgAudio.muted = false;
+    bgAudio.volume = 0.08;
+    const playPromise = bgAudio.paused ? bgAudio.play() : Promise.resolve();
+    Promise.resolve(playPromise)
+      .then(() => {
+        if (!bgAudio.paused && !bgAudio.muted) {
+          audioUnlocked = true;
+          rampVolumeToOne();
+          removeAudioUnlockListeners();
+          updateMuteUI();
+        }
+      })
+      .catch(() => {
+        bgAudio.muted = true;
+        updateMuteUI();
+      });
+  }
+
+  function toggleMute() {
+    if (!bgAudio) return;
+    const currentlyMuted = userExplicitlyMuted || bgAudio.muted;
+    if (currentlyMuted) {
+      userExplicitlyMuted = false;
+      bgAudio.muted = false;
+      bgAudio.volume = 1.0;
+      bgAudio.play().then(() => {
+        audioUnlocked = true;
+        removeAudioUnlockListeners();
+        updateMuteUI();
+      }).catch(() => {
+        updateMuteUI();
+      });
+    } else {
+      userExplicitlyMuted = true;
+      if (volumeRampRaf) cancelAnimationFrame(volumeRampRaf);
+      bgAudio.muted = true;
+      updateMuteUI();
+    }
   }
 
   for (let i = 0; i < unlockEvents.length; i++) {
-    window.addEventListener(unlockEvents[i], handleUserUnlock, { capture: true, passive: true });
+    window.addEventListener(unlockEvents[i], handleAutoUnmute, { capture: true, passive: true });
   }
 
   let viewW = 0;
@@ -361,20 +491,32 @@
   window.addEventListener("keydown", (ev) => {
     if (ev.key === "r" || ev.key === "R") {
       resetAnimation();
+    } else if (ev.key === "m" || ev.key === "M") {
+      toggleMute();
     }
   });
   replayBtn.addEventListener("click", resetAnimation);
+  if (muteBtn) {
+    muteBtn.addEventListener("click", toggleMute);
+  }
 
   document.addEventListener("DOMContentLoaded", () => {
     resize();
     resetAnimation();
-    tryStartBackgroundAudio();
+    updateMuteUI();
+    initAutoplay();
     requestAnimationFrame(step);
   });
 
+  window.addEventListener("load", () => {
+    if (!audioUnlocked && !userExplicitlyMuted) {
+      initAutoplay();
+    }
+  });
+
   window.addEventListener("pageshow", () => {
-    if (!audioStarted) {
-      tryStartBackgroundAudio();
+    if (!audioUnlocked && !userExplicitlyMuted) {
+      initAutoplay();
     }
   });
 })();

@@ -31,11 +31,79 @@ body {
   height: 100vh;
 }
 
-.replay-btn {
+.dedication {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(22px, 5vh, 46px);
+  transform: translateX(-50%);
+  z-index: 5;
+  width: min(92vw, 960px);
+  padding: 0 12px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  animation: dedicationFadeIn 1.8s ease-out 0.75s forwards;
+}
+
+.dedication-line1 {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(1.15rem, 2.5vw, 2.05rem);
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  color: #ffd6ec;
+  text-shadow:
+    0 0 8px rgba(255, 195, 228, 0.8),
+    0 0 20px rgba(255, 42, 133, 0.9),
+    0 0 42px rgba(255, 20, 120, 0.6);
+}
+
+.dedication-script {
+  font-family: "Great Vibes", "Cormorant Garamond", Georgia, cursive;
+  font-weight: 400;
+  font-size: 1.32em;
+  letter-spacing: 0.02em;
+  margin-right: 0.14em;
+  color: #ffeaf6;
+}
+
+.dedication-line2 {
+  margin-top: 6px;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(0.95rem, 1.85vw, 1.45rem);
+  letter-spacing: 0.09em;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  color: #ff99cc;
+  text-shadow:
+    0 0 6px rgba(255, 160, 210, 0.7),
+    0 0 18px rgba(255, 42, 133, 0.9),
+    0 0 34px rgba(255, 20, 120, 0.5);
+}
+
+@keyframes dedicationFadeIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.controls {
   position: fixed;
   right: 18px;
   bottom: 18px;
   z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -51,8 +119,8 @@ body {
   transition: opacity 0.2s ease, transform 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
-.replay-btn:hover,
-.replay-btn:focus-visible {
+.control-btn:hover,
+.control-btn:focus-visible {
   opacity: 0.95;
   color: #ffd6ec;
   border-color: rgba(255, 130, 195, 0.7);
@@ -60,6 +128,24 @@ body {
   outline: none;
 }
 
-.replay-btn:active {
+.control-btn:active {
   transform: scale(0.95);
+}
+
+#muteBtn .icon-muted {
+  display: none;
+}
+
+#muteBtn.is-muted .icon-unmuted {
+  display: none;
+}
+
+#muteBtn.is-muted .icon-muted {
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .dedication {
+    bottom: clamp(58px, 9vh, 84px);
+  }
 }
