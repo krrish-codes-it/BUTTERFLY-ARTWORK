@@ -15,6 +15,9 @@
   const replayBtn = document.getElementById("replayBtn");
   const muteBtn = document.getElementById("muteBtn");
   const bgAudio = document.getElementById("bgMusic");
+  const dedicationEl = document.querySelector(".dedication");
+  const dedicationLine1 = document.querySelector(".dedication-line1");
+  const dedicationLine2 = document.querySelector(".dedication-line2");
 
   // Single persistent audio controller:
   // 1) Try immediate unmuted autoplay on load
@@ -338,7 +341,64 @@
   let buildIdx = 0;
   let traceCount = 0;
   let elapsedSeconds = 0;
+  let tunnelTime = 0;
   let lastTimestamp = 0;
+
+  function applyDedicationGlow(intensity) {
+    if (!dedicationLine1 || !dedicationLine2) return;
+    const b1 = (8 * intensity).toFixed(1);
+    const b2 = (22 * intensity).toFixed(1);
+    const b3 = (44 * intensity).toFixed(1);
+    const a1 = Math.min(1, 0.72 * intensity).toFixed(2);
+    const a2 = Math.min(1, 0.85 * intensity).toFixed(2);
+    const a3 = Math.min(0.85, 0.52 * intensity).toFixed(2);
+
+    dedicationLine1.style.textShadow =
+      `0 2px 14px rgba(8, 0, 4, 0.88), ` +
+      `0 0 ${b1}px rgba(255, 200, 232, ${a1}), ` +
+      `0 0 ${b2}px rgba(255, 42, 133, ${a2}), ` +
+      `0 0 ${b3}px rgba(255, 20, 120, ${a3})`;
+
+    dedicationLine2.style.textShadow =
+      `0 2px 12px rgba(8, 0, 4, 0.88), ` +
+      `0 0 ${(6 * intensity).toFixed(1)}px rgba(255, 165, 214, ${a1}), ` +
+      `0 0 ${(18 * intensity).toFixed(1)}px rgba(255, 42, 133, ${a2}), ` +
+      `0 0 ${(36 * intensity).toFixed(1)}px rgba(255, 20, 120, ${a3})`;
+  }
+
+  function updateDedication(dt) {
+    if (!dedicationEl || !dedicationLine1 || !dedicationLine2) return;
+
+    if (mode === "BUILD") {
+      const rawProgress = Math.min(1, (buildIdx + traceCount / POINTS_PER_RING) / TARGET_SCALES.length);
+      const bloom = smoothstep(0.04, 0.96, rawProgress);
+      const easedScale = 1 - Math.pow(1 - bloom, 2.5);
+      const scale = 0.15 + 0.85 * easedScale;
+      const opacity = smoothstep(0.05, 0.82, rawProgress);
+      const ls1 = 0.015 + 0.065 * easedScale;
+      const ls2 = 0.02 + 0.07 * easedScale;
+      const glow = 0.25 + 0.75 * easedScale;
+
+      dedicationEl.style.opacity = opacity.toFixed(4);
+      dedicationEl.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(4)})`;
+      dedicationLine1.style.letterSpacing = `${ls1.toFixed(4)}em`;
+      dedicationLine2.style.letterSpacing = `${ls2.toFixed(4)}em`;
+      applyDedicationGlow(glow);
+    } else {
+      tunnelTime += dt;
+      const pulse = Math.sin(tunnelTime * 2.2);
+      const floatY = -6 * Math.sin(tunnelTime * 1.35);
+      const scale = 1.0 + 0.045 * pulse;
+      const lsDelta = 0.01 * (0.5 + 0.5 * pulse);
+      const glow = 0.82 + 0.34 * (0.5 + 0.5 * pulse);
+
+      dedicationEl.style.opacity = "1";
+      dedicationEl.style.transform = `translate(-50%, calc(-50% + ${floatY.toFixed(2)}px)) scale(${scale.toFixed(4)})`;
+      dedicationLine1.style.letterSpacing = `${(0.08 + lsDelta).toFixed(4)}em`;
+      dedicationLine2.style.letterSpacing = `${(0.09 + lsDelta).toFixed(4)}em`;
+      applyDedicationGlow(glow);
+    }
+  }
 
   function resetAnimation() {
     mode = "BUILD";
@@ -346,6 +406,8 @@
     buildIdx = 0;
     traceCount = 0;
     elapsedSeconds = 0;
+    tunnelTime = 0;
+    updateDedication(0);
   }
 
   function resize() {
@@ -357,7 +419,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     centerX = viewW * 0.5;
-    centerY = viewH * 0.49;
+    centerY = viewH * 0.5;
     unitScale = Math.min(viewW, viewH) * 0.00138;
   }
 
@@ -483,6 +545,7 @@
     }
 
     updateAndDrawParticles(dt, elapsedSeconds);
+    updateDedication(dt);
 
     requestAnimationFrame(step);
   }
