@@ -1,7 +1,20 @@
 import os
-from flask import Flask, render_template
+from flask import Flask, render_template, request
 
 app = Flask(__name__)
+
+
+@app.after_request
+def add_cache_headers(response):
+    """Apply aggressive caching for immutable audio and sensible caching for static assets."""
+    path = request.path
+    if path.startswith("/static/audio/"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif path.startswith("/static/"):
+        response.headers["Cache-Control"] = "public, max-age=86400, stale-while-revalidate=604800"
+    elif response.mimetype == "text/html":
+        response.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
+    return response
 
 
 @app.route("/")
