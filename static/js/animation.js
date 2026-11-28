@@ -5,9 +5,11 @@
   const TARGET_SCALES = [0.45, 1.4, 3.4, 8.2, 19.5];
   const TRACE_RATE_PER_FRAME = 1.2;
   const GROWTH_RATE_PER_FRAME = 1.018;
+  const TEXT_GROWTH_RATE_PER_FRAME = 1.012;
   const MAX_RING_SCALE = 150.0;
   const RESET_RING_SCALE = 0.05;
-  const PARTICLE_COUNT = 85;
+  const PARTICLE_COUNT = 95;
+  const BOKEH_COUNT = 22;
   const BG_COLOR = "rgb(8, 0, 4)";
 
   const canvas = document.getElementById("tunnelCanvas");
@@ -20,23 +22,22 @@
   const dedicationLine2 = document.querySelector(".dedication-line2");
 
   // Single persistent audio controller:
-  // 1) Try immediate unmuted autoplay on load
-  // 2) On NotAllowedError, immediately start muted autoplay from 0:00 + attempt instant unmute
-  // 3) If browser policy holds muted on cold load, any cursor move / touch / scroll / key unmutes immediately
+  // 1) Immediately attempt unmuted autoplay on DOMContentLoaded / load / canplay
+  // 2) Fallback to muted start from 0:00 if browser blocks unmuted cold autoplay,
+  //    then synchronously unmute on any interaction without race conditions
   let audioUnlocked = false;
   let audioInitInFlight = false;
   let userExplicitlyMuted = false;
   let volumeRampRaf = 0;
 
   const unlockEvents = [
-    "mousemove",
-    "pointermove",
+    "pointerdown",
+    "mousedown",
     "touchstart",
     "touchend",
-    "scroll",
+    "click",
     "keydown",
-    "pointerdown",
-    "click"
+    "wheel"
   ];
 
   function updateMuteUI() {
@@ -52,10 +53,10 @@
     }
   }
 
-  function rampVolumeToOne(durationMs = 420) {
+  function rampVolumeToOne(durationMs = 400) {
     if (!bgAudio) return;
     if (volumeRampRaf) cancelAnimationFrame(volumeRampRaf);
-    const startVal = Math.max(0.05, bgAudio.volume || 0.05);
+    const startVal = Math.max(0.08, bgAudio.volume || 0.08);
     const startTime = performance.now();
 
     function tick(now) {
@@ -72,40 +73,8 @@
     volumeRampRaf = requestAnimationFrame(tick);
   }
 
-  async function tryInstantUnmute() {
-    if (!bgAudio || userExplicitlyMuted) return false;
-    bgAudio.muted = false;
-    bgAudio.volume = 0.05;
-
-    try {
-      if (bgAudio.paused) {
-        await bgAudio.play();
-      }
-      // Verify browser didn't silently re-pause upon unmuting without a user gesture
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      if (!bgAudio.paused && !bgAudio.muted) {
-        audioUnlocked = true;
-        rampVolumeToOne();
-        removeAudioUnlockListeners();
-        updateMuteUI();
-        return true;
-      }
-    } catch (_err) {
-      // Browser blocked unmute prior to user gesture
-    }
-
-    // Keep timeline moving silently in muted state until first subtle interaction
-    bgAudio.muted = true;
-    bgAudio.volume = 0;
-    if (bgAudio.paused) {
-      bgAudio.play().catch(() => {});
-    }
-    updateMuteUI();
-    return false;
-  }
-
   async function initAutoplay() {
-    if (!bgAudio || audioInitInFlight || userExplicitlyMuted) return;
+    if (!bgAudio || audioInitInFlight || audioUnlocked || userExplicitlyMuted) return;
     if (!bgAudio.paused && !bgAudio.muted) {
       audioUnlocked = true;
       removeAudioUnlockListeners();
@@ -117,39 +86,46 @@
     bgAudio.loop = true;
     bgAudio.playsInline = true;
 
-    // Step 1: Attempt direct unmuted autoplay immediately on page load
+    // Step 1: Attempt direct unmuted autoplay immediately
     bgAudio.muted = false;
     bgAudio.volume = 1.0;
     try {
       await bgAudio.play();
-      audioUnlocked = true;
-      audioInitInFlight = false;
-      removeAudioUnlockListeners();
-      updateMuteUI();
-      return;
+      if (!userExplicitlyMuted && !bgAudio.paused && !bgAudio.muted) {
+        audioUnlocked = true;
+        removeAudioUnlockListeners();
+        updateMuteUI();
+        audioInitInFlight = false;
+        return;
+      }
     } catch (_err) {
-      // Step 2: Fallback to muted autoplay so timeline runs from 0:00 immediately
+      // Browser blocked unmuted autoplay prior to engagement/gesture
     }
 
+    // Abort fallback if a real user gesture already unlocked audio while awaiting play()
+    if (audioUnlocked || userExplicitlyMuted) {
+      audioInitInFlight = false;
+      updateMuteUI();
+      return;
+    }
+
+    // Step 2: Start muted playback so song timeline stays synced from 0:00
     bgAudio.muted = true;
     bgAudio.volume = 0;
     try {
       await bgAudio.play();
-      updateMuteUI();
-      // Step 3: Attempt instant unmute & volume ramp
-      await tryInstantUnmute();
     } catch (_err2) {
-      updateMuteUI();
+      // Muted play also deferred until first ready/gesture
     } finally {
       audioInitInFlight = false;
+      updateMuteUI();
     }
   }
 
   function handleAutoUnmute(ev) {
-    if (userExplicitlyMuted) return;
+    if (userExplicitlyMuted || !bgAudio) return;
     if (ev && ev.type === "keydown" && (ev.key === "m" || ev.key === "M")) return;
     if (muteBtn && ev && ev.target && muteBtn.contains(ev.target)) return;
-    if (!bgAudio) return;
 
     if (!bgAudio.paused && !bgAudio.muted) {
       audioUnlocked = true;
@@ -159,21 +135,30 @@
     }
 
     bgAudio.muted = false;
-    bgAudio.volume = 0.08;
-    const playPromise = bgAudio.paused ? bgAudio.play() : Promise.resolve();
-    Promise.resolve(playPromise)
-      .then(() => {
-        if (!bgAudio.paused && !bgAudio.muted) {
-          audioUnlocked = true;
-          rampVolumeToOne();
-          removeAudioUnlockListeners();
-          updateMuteUI();
-        }
-      })
-      .catch(() => {
-        bgAudio.muted = true;
-        updateMuteUI();
-      });
+    bgAudio.volume = 0.1;
+    const playPromise = bgAudio.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise
+        .then(() => {
+          if (!userExplicitlyMuted && !bgAudio.paused && !bgAudio.muted) {
+            audioUnlocked = true;
+            rampVolumeToOne();
+            removeAudioUnlockListeners();
+            updateMuteUI();
+          }
+        })
+        .catch(() => {
+          if (!audioUnlocked) {
+            bgAudio.muted = true;
+            updateMuteUI();
+          }
+        });
+    } else {
+      audioUnlocked = true;
+      rampVolumeToOne();
+      removeAudioUnlockListeners();
+      updateMuteUI();
+    }
   }
 
   function toggleMute() {
@@ -183,13 +168,15 @@
       userExplicitlyMuted = false;
       bgAudio.muted = false;
       bgAudio.volume = 1.0;
-      bgAudio.play().then(() => {
-        audioUnlocked = true;
-        removeAudioUnlockListeners();
-        updateMuteUI();
-      }).catch(() => {
-        updateMuteUI();
-      });
+      bgAudio.play()
+        .then(() => {
+          audioUnlocked = true;
+          removeAudioUnlockListeners();
+          updateMuteUI();
+        })
+        .catch(() => {
+          updateMuteUI();
+        });
     } else {
       userExplicitlyMuted = true;
       if (volumeRampRaf) cancelAnimationFrame(volumeRampRaf);
@@ -229,14 +216,15 @@
     baseButterfly.push({ x: bx, y: by });
   }
 
-  // Per-butterfly phase & speed for organic independent wing flapping
-  const flapMeta = Array.from({ length: POINTS_PER_RING }, (_, i) => ({
+  // Per-butterfly phase, speed & hue variant for organic independent wing flapping
+  const butterflyMeta = Array.from({ length: POINTS_PER_RING }, (_, i) => ({
     phase: (i * 1.37) % (Math.PI * 2),
-    speed: 6.2 + (i % 5) * 0.65
+    speed: 6.2 + (i % 5) * 0.65,
+    variant: i % 3
   }));
 
-  // Pre-render glowing neon-pink butterfly sprite onto an offscreen canvas for 60+ FPS
-  function createButterflySprite() {
+  // Pre-render multi-hue detailed glowing butterfly sprites (Hot Pink, Lavender-Violet, Rose-Coral)
+  function createButterflySprite(palette) {
     const size = 256;
     const half = size / 2;
     const off = document.createElement("canvas");
@@ -244,24 +232,24 @@
     off.height = size;
     const g = off.getContext("2d");
 
-    // Soft outer pink aura
-    const aura = g.createRadialGradient(half, half, 4, half, half, half * 0.86);
-    aura.addColorStop(0, "rgba(255, 110, 190, 0.42)");
-    aura.addColorStop(0.45, "rgba(255, 32, 128, 0.20)");
+    // Soft outer glowing aura
+    const aura = g.createRadialGradient(half, half, 4, half, half, half * 0.88);
+    aura.addColorStop(0, palette.auraInner);
+    aura.addColorStop(0.45, palette.auraMid);
     aura.addColorStop(1, "rgba(255, 16, 100, 0)");
     g.fillStyle = aura;
     g.fillRect(0, 0, size, size);
 
     g.save();
     g.translate(half, half);
-    g.shadowColor = "#ff1f82";
-    g.shadowBlur = 22;
+    g.shadowColor = palette.shadow;
+    g.shadowBlur = 24;
 
-    const wingGrad = g.createRadialGradient(0, -6, 6, 0, 0, 96);
-    wingGrad.addColorStop(0, "#ffe8f6");
-    wingGrad.addColorStop(0.28, "#ff8ac7");
-    wingGrad.addColorStop(0.68, "#ff2a85");
-    wingGrad.addColorStop(1, "#d90b66");
+    const wingGrad = g.createRadialGradient(0, -6, 6, 0, 0, 98);
+    wingGrad.addColorStop(0, palette.core);
+    wingGrad.addColorStop(0.28, palette.inner);
+    wingGrad.addColorStop(0.68, palette.mid);
+    wingGrad.addColorStop(1, palette.edge);
 
     function drawWingPair(side) {
       g.save();
@@ -270,8 +258,8 @@
       // Upper forewing
       g.beginPath();
       g.moveTo(2, -6);
-      g.bezierCurveTo(22, -66, 78, -94, 92, -50);
-      g.bezierCurveTo(100, -24, 72, 4, 10, 6);
+      g.bezierCurveTo(22, -68, 80, -96, 94, -50);
+      g.bezierCurveTo(102, -22, 72, 5, 10, 6);
       g.closePath();
       g.fillStyle = wingGrad;
       g.fill();
@@ -279,20 +267,31 @@
       // Lower hindwing
       g.beginPath();
       g.moveTo(4, 4);
-      g.bezierCurveTo(64, 10, 82, 46, 54, 76);
-      g.bezierCurveTo(32, 92, 10, 58, 2, 18);
+      g.bezierCurveTo(66, 10, 84, 46, 54, 78);
+      g.bezierCurveTo(32, 94, 10, 58, 2, 18);
       g.closePath();
       g.fillStyle = wingGrad;
       g.fill();
 
-      // Inner bright wing highlight
+      // Inner luminous highlight & delicate wing veins
       g.beginPath();
       g.moveTo(6, -4);
       g.bezierCurveTo(24, -44, 58, -56, 66, -32);
       g.bezierCurveTo(68, -14, 42, 0, 8, 2);
       g.closePath();
-      g.fillStyle = "rgba(255, 224, 244, 0.45)";
+      g.fillStyle = "rgba(255, 236, 248, 0.48)";
       g.fill();
+
+      g.strokeStyle = "rgba(255, 235, 248, 0.36)";
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(8, -4);
+      g.quadraticCurveTo(44, -42, 78, -46);
+      g.moveTo(8, -1);
+      g.quadraticCurveTo(48, -20, 74, -18);
+      g.moveTo(6, 10);
+      g.quadraticCurveTo(34, 34, 48, 60);
+      g.stroke();
 
       g.restore();
     }
@@ -300,15 +299,25 @@
     drawWingPair(1);
     drawWingPair(-1);
 
-    // Glowing butterfly body & subtle antennae
+    // Bright star-flare thorax core
+    const star = g.createRadialGradient(0, 0, 1, 0, 0, 26);
+    star.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+    star.addColorStop(0.35, palette.auraInner);
+    star.addColorStop(1, "rgba(255, 255, 255, 0)");
+    g.fillStyle = star;
+    g.beginPath();
+    g.arc(0, 0, 26, 0, Math.PI * 2);
+    g.fill();
+
+    // Glowing butterfly body & antennae
     g.shadowBlur = 14;
-    g.shadowColor = "#ffb3d9";
-    g.fillStyle = "#ffeef8";
+    g.shadowColor = "#ffd6ec";
+    g.fillStyle = "#fff5fb";
     g.beginPath();
     g.ellipse(0, 2, 4.2, 24, 0, 0, Math.PI * 2);
     g.fill();
 
-    g.strokeStyle = "rgba(255, 179, 217, 0.7)";
+    g.strokeStyle = "rgba(255, 200, 232, 0.78)";
     g.lineWidth = 2;
     g.beginPath();
     g.moveTo(-1, -20);
@@ -321,18 +330,58 @@
     return off;
   }
 
-  const butterflySprite = createButterflySprite();
+  const butterflySprites = [
+    createButterflySprite({
+      auraInner: "rgba(255, 110, 190, 0.45)",
+      auraMid: "rgba(255, 32, 128, 0.22)",
+      shadow: "#ff1f82",
+      core: "#fff0f8",
+      inner: "#ff8ac7",
+      mid: "#ff2a85",
+      edge: "#d90b66"
+    }),
+    createButterflySprite({
+      auraInner: "rgba(205, 130, 255, 0.45)",
+      auraMid: "rgba(162, 56, 255, 0.22)",
+      shadow: "#b44cff",
+      core: "#f7ecff",
+      inner: "#dca3ff",
+      mid: "#b14eff",
+      edge: "#7a14cf"
+    }),
+    createButterflySprite({
+      auraInner: "rgba(255, 148, 182, 0.45)",
+      auraMid: "rgba(255, 78, 132, 0.22)",
+      shadow: "#ff4f8b",
+      core: "#fff2f5",
+      inner: "#ffafc8",
+      mid: "#ff4f88",
+      edge: "#d92363"
+    })
+  ];
 
-  // Ambient twinkling stardust particles
-  const particles = Array.from({ length: PARTICLE_COUNT }, () => ({
+  // Soft dreamy bokeh orbs for depth atmosphere
+  const bokehOrbs = Array.from({ length: BOKEH_COUNT }, (_, i) => ({
     x: Math.random(),
     y: Math.random(),
-    vx: (Math.random() - 0.5) * 0.012,
-    vy: (Math.random() - 0.5) * 0.012 - 0.004,
-    radius: 0.7 + Math.random() * 1.7,
+    vx: (Math.random() - 0.5) * 0.008,
+    vy: (Math.random() - 0.5) * 0.008 - 0.002,
+    radius: 18 + Math.random() * 54,
     phase: Math.random() * Math.PI * 2,
-    twinkleSpeed: 1.5 + Math.random() * 2.5,
-    hueMix: Math.random()
+    speed: 0.6 + Math.random() * 1.1,
+    color: i % 3 === 0 ? "255, 178, 145" : (i % 3 === 1 ? "255, 105, 180" : "199, 125, 255")
+  }));
+
+  // Ambient twinkling stardust particles
+  const particles = Array.from({ length: PARTICLE_COUNT }, (_, i) => ({
+    x: Math.random(),
+    y: Math.random(),
+    vx: (Math.random() - 0.5) * 0.014,
+    vy: (Math.random() - 0.5) * 0.014 - 0.005,
+    radius: 0.7 + Math.random() * 1.8,
+    phase: Math.random() * Math.PI * 2,
+    twinkleSpeed: 1.6 + Math.random() * 2.6,
+    color: i % 4 === 0 ? "#ffd9b3" : (i % 2 === 0 ? "#ff6db8" : "#ffc2e6")
   }));
 
   // State machine variables (exact match to butterfly_tunnel_pembe_morph.py)
@@ -341,7 +390,7 @@
   let buildIdx = 0;
   let traceCount = 0;
   let elapsedSeconds = 0;
-  let tunnelTime = 0;
+  let textTunnelScale = 12.0;
   let lastTimestamp = 0;
 
   function applyDedicationGlow(intensity) {
@@ -349,35 +398,35 @@
     const b1 = (8 * intensity).toFixed(1);
     const b2 = (22 * intensity).toFixed(1);
     const b3 = (44 * intensity).toFixed(1);
-    const a1 = Math.min(1, 0.72 * intensity).toFixed(2);
-    const a2 = Math.min(1, 0.85 * intensity).toFixed(2);
-    const a3 = Math.min(0.85, 0.52 * intensity).toFixed(2);
+    const a1 = Math.min(1, 0.78 * intensity).toFixed(2);
+    const a2 = Math.min(1, 0.88 * intensity).toFixed(2);
+    const a3 = Math.min(0.85, 0.55 * intensity).toFixed(2);
 
     dedicationLine1.style.textShadow =
-      `0 2px 14px rgba(8, 0, 4, 0.88), ` +
-      `0 0 ${b1}px rgba(255, 200, 232, ${a1}), ` +
+      `0 2px 14px rgba(8, 0, 4, 0.9), ` +
+      `0 0 ${b1}px rgba(255, 205, 236, ${a1}), ` +
       `0 0 ${b2}px rgba(255, 42, 133, ${a2}), ` +
-      `0 0 ${b3}px rgba(255, 20, 120, ${a3})`;
+      `0 0 ${b3}px rgba(199, 125, 255, ${a3})`;
 
     dedicationLine2.style.textShadow =
-      `0 2px 12px rgba(8, 0, 4, 0.88), ` +
-      `0 0 ${(6 * intensity).toFixed(1)}px rgba(255, 165, 214, ${a1}), ` +
+      `0 2px 12px rgba(8, 0, 4, 0.9), ` +
+      `0 0 ${(6 * intensity).toFixed(1)}px rgba(255, 175, 220, ${a1}), ` +
       `0 0 ${(18 * intensity).toFixed(1)}px rgba(255, 42, 133, ${a2}), ` +
-      `0 0 ${(36 * intensity).toFixed(1)}px rgba(255, 20, 120, ${a3})`;
+      `0 0 ${(36 * intensity).toFixed(1)}px rgba(199, 125, 255, ${a3})`;
   }
 
-  function updateDedication(dt) {
+  function updateDedication(frameFactor) {
     if (!dedicationEl || !dedicationLine1 || !dedicationLine2) return;
 
     if (mode === "BUILD") {
+      // Do NOT appear right at Frame 0; emerge from center as the hearts open outward
       const rawProgress = Math.min(1, (buildIdx + traceCount / POINTS_PER_RING) / TARGET_SCALES.length);
-      const bloom = smoothstep(0.04, 0.96, rawProgress);
-      const easedScale = 1 - Math.pow(1 - bloom, 2.5);
-      const scale = 0.15 + 0.85 * easedScale;
-      const opacity = smoothstep(0.05, 0.82, rawProgress);
-      const ls1 = 0.015 + 0.065 * easedScale;
-      const ls2 = 0.02 + 0.07 * easedScale;
-      const glow = 0.25 + 0.75 * easedScale;
+      const emerge = smoothstep(0.24, 1.0, rawProgress);
+      const scale = 0.02 + 0.70 * Math.pow(emerge, 1.25);
+      const opacity = smoothstep(0.26, 0.88, rawProgress);
+      const ls1 = 0.015 + 0.065 * emerge;
+      const ls2 = 0.02 + 0.07 * emerge;
+      const glow = 0.25 + 0.75 * emerge;
 
       dedicationEl.style.opacity = opacity.toFixed(4);
       dedicationEl.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(4)})`;
@@ -385,15 +434,33 @@
       dedicationLine2.style.letterSpacing = `${ls2.toFixed(4)}em`;
       applyDedicationGlow(glow);
     } else {
-      tunnelTime += dt;
-      const pulse = Math.sin(tunnelTime * 2.2);
-      const floatY = -6 * Math.sin(tunnelTime * 1.35);
-      const scale = 1.0 + 0.045 * pulse;
-      const lsDelta = 0.01 * (0.5 + 0.5 * pulse);
-      const glow = 0.82 + 0.34 * (0.5 + 0.5 * pulse);
+      // Continuously zoom small -> big -> pass toward screen in lockstep with tunnel waves
+      textTunnelScale *= Math.pow(TEXT_GROWTH_RATE_PER_FRAME, frameFactor);
+      if (textTunnelScale > 115.0) {
+        textTunnelScale = 1.8;
+      }
 
-      dedicationEl.style.opacity = "1";
-      dedicationEl.style.transform = `translate(-50%, calc(-50% + ${floatY.toFixed(2)}px)) scale(${scale.toFixed(4)})`;
+      let scale;
+      let opacity;
+      if (textTunnelScale < 12.0) {
+        const u = smoothstep(1.8, 12.0, textTunnelScale);
+        scale = 0.05 + 0.67 * u;
+        opacity = smoothstep(2.0, 7.5, textTunnelScale);
+      } else if (textTunnelScale < 38.0) {
+        const u = (textTunnelScale - 12.0) / 26.0;
+        scale = 0.72 + 0.46 * u;
+        opacity = 1.0;
+      } else {
+        const u = (textTunnelScale - 38.0) / 77.0;
+        scale = 1.18 + 1.32 * Math.pow(u, 1.15);
+        opacity = 1.0 - smoothstep(42.0, 108.0, textTunnelScale);
+      }
+
+      const lsDelta = 0.015 * smoothstep(8.0, 70.0, textTunnelScale);
+      const glow = 0.85 + 0.35 * smoothstep(10.0, 48.0, textTunnelScale);
+
+      dedicationEl.style.opacity = Math.max(0, Math.min(1, opacity)).toFixed(4);
+      dedicationEl.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(4)})`;
       dedicationLine1.style.letterSpacing = `${(0.08 + lsDelta).toFixed(4)}em`;
       dedicationLine2.style.letterSpacing = `${(0.09 + lsDelta).toFixed(4)}em`;
       applyDedicationGlow(glow);
@@ -406,7 +473,7 @@
     buildIdx = 0;
     traceCount = 0;
     elapsedSeconds = 0;
-    tunnelTime = 0;
+    textTunnelScale = 12.0;
     updateDedication(0);
   }
 
@@ -440,12 +507,39 @@
     const pixelScale = ringScale * unitScale;
     const baseButterflySize = Math.max(
       7,
-      Math.min(175, Math.pow(ringScale, 0.70) * Math.min(viewW, viewH) * 0.0102)
+      Math.min(180, Math.pow(ringScale, 0.70) * Math.min(viewW, viewH) * 0.0104)
     );
 
-    ctx.globalAlpha = alpha * 0.92;
-
     const limit = Math.min(POINTS_PER_RING, Math.floor(countToDraw));
+
+    // Subtle golden-rose stardust trail connecting points on visible rings
+    if (ringScale > 1.2 && limit > 2) {
+      ctx.globalAlpha = alpha * 0.36;
+      for (let i = 0; i < limit; i++) {
+        const hPt = baseHeart[i];
+        const bPt = baseButterfly[i];
+        const nextIdx = (i + 1) % POINTS_PER_RING;
+        const hNext = baseHeart[nextIdx];
+        const bNext = baseButterfly[nextIdx];
+
+        const x1 = centerX + (hPt.x + (bPt.x - hPt.x) * morph) * pixelScale;
+        const y1 = centerY + (hPt.y + (bPt.y - hPt.y) * morph) * pixelScale;
+        const x2 = centerX + (hNext.x + (bNext.x - hNext.x) * morph) * pixelScale;
+        const y2 = centerY + (hNext.y + (bNext.y - hNext.y) * morph) * pixelScale;
+
+        const sx = (x1 + x2) * 0.5 + Math.sin(ticks * 2.1 + i) * 2.5;
+        const sy = (y1 + y2) * 0.5 + Math.cos(ticks * 1.9 + i) * 2.5;
+        if (sx >= -10 && sx <= viewW + 10 && sy >= -10 && sy <= viewH + 10) {
+          ctx.fillStyle = i % 2 === 0 ? "#ffd4b8" : "#ffa8d8";
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.min(2.4, 0.7 + ringScale * 0.04), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    ctx.globalAlpha = alpha * 0.94;
+
     for (let i = 0; i < limit; i++) {
       const hPt = baseHeart[i];
       const bPt = baseButterfly[i];
@@ -453,7 +547,6 @@
       const px = centerX + (hPt.x + (bPt.x - hPt.x) * morph) * pixelScale;
       const py = centerY + (hPt.y + (bPt.y - hPt.y) * morph) * pixelScale;
 
-      // Skip offscreen butterflies for extra speed
       if (
         px < -baseButterflySize ||
         px > viewW + baseButterflySize ||
@@ -463,13 +556,13 @@
         continue;
       }
 
-      const meta = flapMeta[i];
+      const meta = butterflyMeta[i];
       const flap = Math.abs(Math.cos(ticks * meta.speed + meta.phase));
       const drawW = baseButterflySize * (0.09 + 0.91 * flap);
       const drawH = baseButterflySize;
 
       ctx.drawImage(
-        butterflySprite,
+        butterflySprites[meta.variant],
         px - drawW * 0.5,
         py - drawH * 0.5,
         drawW,
@@ -478,7 +571,27 @@
     }
   }
 
-  function updateAndDrawParticles(dt, ticks) {
+  function updateAndDrawAtmosphere(dt, ticks) {
+    // Soft bokeh circles
+    for (let i = 0; i < bokehOrbs.length; i++) {
+      const b = bokehOrbs[i];
+      b.x = (b.x + b.vx * dt + 1) % 1;
+      b.y = (b.y + b.vy * dt + 1) % 1;
+      const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(ticks * b.speed + b.phase));
+      const bx = b.x * viewW;
+      const by = b.y * viewH;
+      const grad = ctx.createRadialGradient(bx, by, 0, bx, by, b.radius);
+      grad.addColorStop(0, `rgba(${b.color}, ${(0.085 * pulse).toFixed(3)})`);
+      grad.addColorStop(0.65, `rgba(${b.color}, ${(0.035 * pulse).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${b.color}, 0)`);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(bx, by, b.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Twinkling stardust particles
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
       p.x = (p.x + p.vx * dt + 1) % 1;
@@ -488,8 +601,8 @@
       const px = p.x * viewW;
       const py = p.y * viewH;
 
-      ctx.globalAlpha = 0.45 * twinkle;
-      ctx.fillStyle = p.hueMix > 0.45 ? "#ff5ca8" : "#ffb3d9";
+      ctx.globalAlpha = 0.52 * twinkle;
+      ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(px, py, p.radius, 0, Math.PI * 2);
       ctx.fill();
@@ -515,6 +628,8 @@
     // Switch to additive blending (equivalent to pygame.BLEND_RGBA_ADD)
     ctx.globalCompositeOperation = "lighter";
 
+    updateAndDrawAtmosphere(dt, elapsedSeconds);
+
     if (mode === "BUILD") {
       for (let i = 0; i < activeRings.length; i++) {
         drawRing(activeRings[i], POINTS_PER_RING, elapsedSeconds);
@@ -532,6 +647,7 @@
         }
       } else {
         mode = "TUNNEL";
+        textTunnelScale = 12.0;
       }
     } else if (mode === "TUNNEL") {
       const scaleStep = Math.pow(GROWTH_RATE_PER_FRAME, frameFactor);
@@ -544,8 +660,7 @@
       }
     }
 
-    updateAndDrawParticles(dt, elapsedSeconds);
-    updateDedication(dt);
+    updateDedication(frameFactor);
 
     requestAnimationFrame(step);
   }
@@ -561,6 +676,14 @@
   replayBtn.addEventListener("click", resetAnimation);
   if (muteBtn) {
     muteBtn.addEventListener("click", toggleMute);
+  }
+
+  if (bgAudio) {
+    bgAudio.addEventListener("canplay", () => {
+      if (!audioUnlocked && !userExplicitlyMuted) {
+        initAutoplay();
+      }
+    }, { once: true });
   }
 
   document.addEventListener("DOMContentLoaded", () => {
