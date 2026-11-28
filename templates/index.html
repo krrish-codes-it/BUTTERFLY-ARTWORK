@@ -34,40 +34,18 @@
       <p class="dedication-line2">With All The Love From Your's  KRRISH</p>
     </section>
 
-    <div class="controls" aria-label="Controls">
-      <button
-        id="muteBtn"
-        class="control-btn"
-        type="button"
-        title="Mute / Unmute Music (M)"
-        aria-label="Toggle music mute"
-        aria-pressed="false"
-      >
-        <svg class="icon-unmuted" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-        </svg>
-        <svg class="icon-muted" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-          <line x1="23" y1="9" x2="17" y2="15" />
-          <line x1="17" y1="9" x2="23" y2="15" />
-        </svg>
-      </button>
-
-      <button
-        id="replayBtn"
-        class="control-btn"
-        type="button"
-        title="Replay from Frame 0 (R)"
-        aria-label="Replay animation"
-      >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-          <path d="M3 3v5h5" />
-        </svg>
-      </button>
-    </div>
+    <button
+      id="replayBtn"
+      class="replay-btn"
+      type="button"
+      title="Replay from Frame 0 (R)"
+      aria-label="Replay animation"
+    >
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+        <path d="M3 3v5h5" />
+      </svg>
+    </button>
   </main>
 
   <script src="{{ url_for('static', filename='js/animation.js') }}"></script>
