@@ -21,7 +21,7 @@
 
   // Single persistent audio state machine ("idle" | "attempting" | "playing" | "blocked")
   let audioState = "idle";
-  const unlockEvents = ["pointerdown", "touchend", "click", "keydown"];
+  const unlockEvents = ["touchstart", "touchend", "pointerdown", "mousedown", "click", "keydown"];
 
   function removeAudioUnlockListeners() {
     for (let i = 0; i < unlockEvents.length; i++) {
@@ -29,8 +29,9 @@
     }
   }
 
-  function attemptAutoplay() {
-    if (!bgMusic || audioState === "playing" || audioState === "attempting") return;
+  function triggerPlayback(fromUserGesture) {
+    if (!bgMusic || audioState === "playing") return;
+    if (!fromUserGesture && audioState === "attempting") return;
     if (!bgMusic.paused && !bgMusic.ended && !bgMusic.muted) {
       audioState = "playing";
       removeAudioUnlockListeners();
@@ -50,7 +51,9 @@
           audioState = "playing";
           removeAudioUnlockListeners();
         }).catch(() => {
-          audioState = "blocked";
+          if (audioState !== "playing") {
+            audioState = "blocked";
+          }
         });
       } else {
         audioState = "playing";
@@ -61,31 +64,12 @@
     }
   }
 
+  function attemptAutoplay() {
+    triggerPlayback(false);
+  }
+
   function handleInteractionUnlock() {
-    if (!bgMusic || audioState === "playing") return;
-    if (audioState === "attempting") return;
-
-    bgMusic.preload = "auto";
-    bgMusic.loop = true;
-    bgMusic.muted = false;
-    bgMusic.volume = 0.85;
-
-    try {
-      const p = bgMusic.play();
-      if (p && typeof p.then === "function") {
-        p.then(() => {
-          audioState = "playing";
-          removeAudioUnlockListeners();
-        }).catch(() => {
-          audioState = "blocked";
-        });
-      } else {
-        audioState = "playing";
-        removeAudioUnlockListeners();
-      }
-    } catch (_err) {
-      audioState = "blocked";
-    }
+    triggerPlayback(true);
   }
 
   for (let i = 0; i < unlockEvents.length; i++) {
