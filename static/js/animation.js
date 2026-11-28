@@ -13,6 +13,61 @@
   const canvas = document.getElementById("tunnelCanvas");
   const ctx = canvas.getContext("2d", { alpha: false });
   const replayBtn = document.getElementById("replayBtn");
+  const bgAudio = document.getElementById("bgMusic");
+
+  // Single persistent audio controller (standards-compliant autoplay + interaction fallback)
+  let audioStarted = false;
+  let audioAttemptInFlight = false;
+  const unlockEvents = ["pointerdown", "touchstart", "touchend", "click", "keydown"];
+
+  function removeAudioUnlockListeners() {
+    for (let i = 0; i < unlockEvents.length; i++) {
+      window.removeEventListener(unlockEvents[i], handleUserUnlock, true);
+    }
+  }
+
+  function tryStartBackgroundAudio() {
+    if (!bgAudio || audioStarted || audioAttemptInFlight) return;
+    if (!bgAudio.paused && !bgAudio.ended && bgAudio.currentTime > 0) {
+      audioStarted = true;
+      removeAudioUnlockListeners();
+      return;
+    }
+
+    bgAudio.loop = true;
+    bgAudio.muted = false;
+    bgAudio.volume = 1.0;
+
+    try {
+      audioAttemptInFlight = true;
+      const playPromise = bgAudio.play();
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise
+          .then(() => {
+            audioStarted = true;
+            audioAttemptInFlight = false;
+            removeAudioUnlockListeners();
+          })
+          .catch(() => {
+            audioAttemptInFlight = false;
+          });
+      } else {
+        audioStarted = true;
+        audioAttemptInFlight = false;
+        removeAudioUnlockListeners();
+      }
+    } catch (_err) {
+      audioAttemptInFlight = false;
+    }
+  }
+
+  function handleUserUnlock() {
+    tryStartBackgroundAudio();
+  }
+
+  for (let i = 0; i < unlockEvents.length; i++) {
+    window.addEventListener(unlockEvents[i], handleUserUnlock, { capture: true, passive: true });
+  }
 
   let viewW = 0;
   let viewH = 0;
@@ -313,6 +368,13 @@
   document.addEventListener("DOMContentLoaded", () => {
     resize();
     resetAnimation();
+    tryStartBackgroundAudio();
     requestAnimationFrame(step);
+  });
+
+  window.addEventListener("pageshow", () => {
+    if (!audioStarted) {
+      tryStartBackgroundAudio();
+    }
   });
 })();

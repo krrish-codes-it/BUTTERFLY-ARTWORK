@@ -3,13 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Love.exe — Butterfly Artwork</title>
+  <title>Aisha — Butterfly Artwork by Krrish</title>
+  <meta name="description" content="Aisha — Interactive full-screen neon pink butterfly heart-tunnel artwork by Krrish." />
+  <link rel="canonical" href="https://aisha-butterfly-artwork-by-krrish.vercel.app/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Aisha — Butterfly Artwork by Krrish" />
+  <meta property="og:description" content="Interactive full-screen neon pink butterfly heart-tunnel artwork by Krrish." />
+  <meta property="og:url" content="https://aisha-butterfly-artwork-by-krrish.vercel.app/" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080004'/%3E%3Cpath d='M32 30 C22 10 4 14 10 30 C13 38 24 36 32 33 C40 36 51 38 54 30 C60 14 42 10 32 30 Z' fill='%23ff2a85'/%3E%3Cpath d='M32 34 C22 36 14 48 22 54 C28 58 31 46 32 38 C33 46 36 58 42 54 C50 48 42 36 32 34 Z' fill='%23ff5ca8'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
 <body>
-  <main class="stage" aria-label="Love.exe Butterfly Heart Tunnel Animation">
+  <main class="stage" aria-label="Aisha — Butterfly Artwork by Krrish">
     <canvas id="tunnelCanvas"></canvas>
+    <audio
+      id="bgMusic"
+      src="{{ url_for('static', filename='audio/dil-kashi-tumse-hai.mp3') }}"
+      autoplay
+      loop
+      preload="auto"
+      playsinline
+    ></audio>
     <button
       id="replayBtn"
       class="replay-btn"
