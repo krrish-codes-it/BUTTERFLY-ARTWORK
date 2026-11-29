@@ -19,14 +19,26 @@ def add_cache_headers(response):
 
 @app.route("/")
 def index():
-    """Serve the full-screen Love.exe butterfly heart-tunnel animation."""
-    return render_template("index.html")
+    """Serve the artwork web application (defaults to Pointillism Lily)."""
+    return render_template("index.html", default_art="lily")
+
+
+@app.route("/lily")
+def lily():
+    """Direct route for Pointillism Lily artwork."""
+    return render_template("index.html", default_art="lily")
+
+
+@app.route("/butterfly")
+def butterfly():
+    """Direct route for Love.exe Butterfly Heart Tunnel artwork."""
+    return render_template("index.html", default_art="butterfly")
 
 
 @app.route("/health")
 def health():
     """Simple healthcheck endpoint for production deployments."""
-    return {"status": "ok", "app": "Love.exe"}
+    return {"status": "ok", "app": "Creative-Artwork-Suite"}
 
 
 if __name__ == "__main__":

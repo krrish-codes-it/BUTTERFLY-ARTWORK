@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Aisha — Butterfly Artwork by Krrish</title>
-  <meta name="description" content="Aisha — Interactive full-screen neon pink butterfly heart-tunnel artwork by Krrish." />
+  <title>Aisha — Generative Artwork by Krrish | Pointillism Lily & Butterfly Tunnel</title>
+  <meta name="description" content="Interactive generative art suite by Krrish: 3D Pointillism Lily blooming animation (lilyum.py) & glowing neon butterfly heart-tunnel." />
   <link rel="canonical" href="https://aisha-butterfly-artwork-by-krrish.vercel.app/" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Aisha — Butterfly Artwork by Krrish" />
-  <meta property="og:description" content="Interactive full-screen neon pink butterfly heart-tunnel artwork by Krrish." />
+  <meta property="og:title" content="Aisha — Generative Artwork by Krrish" />
+  <meta property="og:description" content="3D Pointillism Lily blooming animation & neon pink butterfly heart-tunnel artwork by Krrish." />
   <meta property="og:url" content="https://aisha-butterfly-artwork-by-krrish.vercel.app/" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080004'/%3E%3Cpath d='M32 30 C22 10 4 14 10 30 C13 38 24 36 32 33 C40 36 51 38 54 30 C60 14 42 10 32 30 Z' fill='%23ff2a85'/%3E%3Cpath d='M32 34 C22 36 14 48 22 54 C28 58 31 46 32 38 C33 46 36 58 42 54 C50 48 42 36 32 34 Z' fill='%23ff5ca8'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2304020a'/%3E%3Ccircle cx='32' cy='28' r='14' fill='%23ff5ca8' opacity='0.7'/%3E%3Cpath d='M32 12 C24 24 16 32 32 46 C48 32 40 24 32 12 Z' fill='%23ffd6ec'/%3E%3Cpath d='M32 46 L32 60' stroke='%2378e098' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
 
   <!-- Critical above-the-fold styles for instant first paint -->
   <style>
@@ -21,14 +21,14 @@
       height: 100dvh;
       overflow: hidden;
       overscroll-behavior: none;
-      background: #080004;
+      background: #04020a;
     }
     .stage, #tunnelCanvas {
       display: block;
       width: 100%;
       height: 100vh;
       height: 100dvh;
-      background: #080004;
+      background: #04020a;
     }
     .dedication {
       position: fixed;
@@ -54,11 +54,35 @@
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,600&family=Great+Vibes&display=swap" rel="stylesheet" />
   </noscript>
 
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='3') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='4') }}" />
 </head>
-<body>
-  <main class="stage" aria-label="Aisha — Butterfly Artwork by Krrish">
+<body data-active-art="{{ default_art | default('lily') }}">
+  <main class="stage" data-default-art="{{ default_art | default('lily') }}" aria-label="Aisha — Generative Artwork by Krrish">
     <canvas id="tunnelCanvas"></canvas>
+
+    <!-- Floating Artwork Switcher Pill -->
+    <nav class="art-switcher" aria-label="Artwork selector">
+      <button
+        type="button"
+        class="art-btn {% if default_art != 'butterfly' %}active{% endif %}"
+        data-art="lily"
+        title="Pointillism Lily (lilyum.py)"
+        aria-pressed="{% if default_art != 'butterfly' %}true{% else %}false{% endif %}"
+      >
+        <span class="art-icon" aria-hidden="true">🌸</span>
+        <span class="art-label">Lilyum</span>
+      </button>
+      <button
+        type="button"
+        class="art-btn {% if default_art == 'butterfly' %}active{% endif %}"
+        data-art="butterfly"
+        title="Butterfly Heart Tunnel (butterfly_tunnel.py)"
+        aria-pressed="{% if default_art == 'butterfly' %}true{% else %}false{% endif %}"
+      >
+        <span class="art-icon" aria-hidden="true">🦋</span>
+        <span class="art-label">Butterflies</span>
+      </button>
+    </nav>
 
     <audio
       id="bgMusic"
@@ -74,20 +98,26 @@
       <p class="dedication-line2">With All The Love From Your's  KRRISH</p>
     </section>
 
-    <button
-      id="replayBtn"
-      class="replay-btn"
-      type="button"
-      title="Replay from Frame 0 (R)"
-      aria-label="Replay animation"
-    >
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-        <path d="M3 3v5h5" />
-      </svg>
-    </button>
+    <!-- Bottom Action Controls -->
+    <div class="bottom-controls">
+      <button
+        id="replayBtn"
+        class="replay-btn"
+        type="button"
+        title="Replay bloom from Frame 0 (R)"
+        aria-label="Replay animation"
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+    </div>
   </main>
 
-  <script src="{{ url_for('static', filename='js/animation.js', v='3') }}" defer></script>
+  <!-- Modular Artwork Scripts -->
+  <script src="{{ url_for('static', filename='js/lily.js', v='1') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/butterfly.js', v='1') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/animation.js', v='4') }}" defer></script>
 </body>
 </html>

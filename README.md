@@ -1,8 +1,8 @@
 <div align="center">
 
-# 🦋 Aisha — Butterfly Artwork by Krrish (`BUTTERFLY-ARTWORK`)
+# 🌸 Aisha — Generative Artwork Suite by Krrish (`BUTTERFLY-ARTWORK`)
 
-**An interactive full-screen neon pink butterfly heart-tunnel web application & Python creative-coding suite.**
+**An interactive full-screen creative-coding web application & Python generative art suite featuring 3D Pointillism Lily (`lilyum.py`) & Neon Butterfly Heart Tunnel (`butterfly_tunnel.py`).**
 
 [![Live on Vercel](https://img.shields.io/badge/Live%20Website-Vercel-ff2a85?style=for-the-badge&logo=vercel&logoColor=white)](https://aisha-butterfly-artwork-by-krrish.vercel.app)
 [![Python Flask](https://img.shields.io/badge/Backend-Python%20Flask-ff5ca8?style=for-the-badge&logo=flask&logoColor=white)](app.py)
@@ -13,6 +13,8 @@
 
 ### 🔗 Live Deployment & Links
 - **Live Website:** [https://aisha-butterfly-artwork-by-krrish.vercel.app](https://aisha-butterfly-artwork-by-krrish.vercel.app)
+- **Direct Lilyum Route:** [https://aisha-butterfly-artwork-by-krrish.vercel.app/lily](https://aisha-butterfly-artwork-by-krrish.vercel.app/lily)
+- **Direct Butterfly Route:** [https://aisha-butterfly-artwork-by-krrish.vercel.app/butterfly](https://aisha-butterfly-artwork-by-krrish.vercel.app/butterfly)
 - **Vercel Project:** [https://vercel.com/krrish21/aisha-butterfly-artwork-by-krrish](https://vercel.com/krrish21/aisha-butterfly-artwork-by-krrish)
 - **GitHub Repository:** [https://github.com/krrish-codes-it/BUTTERFLY-ARTWORK](https://github.com/krrish-codes-it/BUTTERFLY-ARTWORK)
 
@@ -22,9 +24,14 @@
 
 ## ✨ Overview
 
-**Aisha — Butterfly Artwork by Krrish (`Love.exe`)** recreates the glowing neon-pink butterfly heart-tunnel animation (`butterfly_tunnel_pembe_morph.py`) as an instant, distraction-free full-screen website powered by **Python (Flask)** and an **HTML5 Canvas** rendering engine, accompanied by seamless looping background music (`dil-kashi-tumse-hai.mp3`) and the standalone **Python + Pygame** desktop art scripts (`butterfly_tunnel.py` and `lilyum.py`).
+**Aisha — Generative Artwork Suite by Krrish** unites two mesmerizing creative-coding animations into an instant, high-performance full-screen web experience powered by **Python (Flask)**, a **zero-allocation HTML5 Canvas rendering engine**, and seamless looping soundtrack (`dil-kashi-tumse-hai.mp3`):
 
-As soon as anyone opens the website, it automatically begins from **Frame 0** in the **`BUILD`** phase—tracing concentric rings of 45 flapping neon-pink butterflies clockwise from the top-center dip of a parametric heart—and seamlessly transitions into the infinite **`TUNNEL`** phase where each ring expands exponentially and morphs organically from a heart silhouette into a glowing butterfly outline.
+1. **🌸 Pointillism Lily (`lilyum.py` / `lily.js`)**:
+   A faithful procedural 3D blooming lily flower rendered with 26,000 pointillist stipple particles, stem sway, leaf unfolding, 3D rotating petal surfaces with yellow midribs & magenta speckles, rotating sacred geometry halo circles, cascading fairy dust, and bilinear downsample-upscale additive glow blending.
+2. **🦋 Butterfly Heart Tunnel (`butterfly_tunnel.py` / `butterfly.js`)**:
+   Concentric expanding rings of 45 flapping neon-pink butterflies tracing parametric hearts that morph into glowing butterfly silhouettes in an infinite hypnotic tunnel.
+
+Visitors can effortlessly switch between both artworks in real time using the floating frosted-glass switcher pill (`🌸 Lilyum` & `🦋 Butterflies`), or use keyboard shortcuts (`R` to replay from frame 0, `Space` to pause/resume).
 
 ---
 
@@ -32,14 +39,14 @@ As soon as anyone opens the website, it automatically begins from **Frame 0** in
 
 | Feature | Implementation Detail |
 | :--- | :--- |
-| **Parametric Heart Curve** | `45` evenly spaced points (`t ∈ [0, 2π]`): $x(t) = 16\sin^3(t)$, $y(t) = -(13\cos t - 5\cos 2t - 2\cos 3t - \cos 4t)$ |
-| **Heart → Butterfly Morph** | Smoothstep interpolation between the heart curve and a dual-lobe butterfly silhouette as ring scale grows (`7.0 → 22.0`) |
-| **Phase 1: `BUILD`** | Concentric target scales `[0.45, 1.4, 3.4, 8.2, 19.5]` traced at `1.2` butterflies / 60 FPS frame (`deltaTime`-normalized) |
-| **Phase 2: `TUNNEL`** | Exponential outward growth (`1.018` / 60 FPS frame) looping seamlessly from `150.0` back to `0.05` |
-| **Additive Glow Blending** | `globalCompositeOperation = 'lighter'` (web) / `pygame.BLEND_RGBA_ADD` (desktop) over `#080004` deep void |
-| **Wing-Flapping Kinematics** | Pre-rendered `256×256` neon-pink sprite with per-butterfly horizontal fold `|cos(t * speed + phase)|` |
-| **Ambient Particles** | `85` drifting, twinkling pink/magenta stardust particles |
-| **Background Soundtrack** | Single persistent `<audio>` stream (`dil-kashi-tumse-hai.mp3`) with standards-compliant autoplay + first-interaction unlock & zero UI clutter |
+| **Pointillism Lily (3D)** | `26,000+` typed particles with 3D projection: $\psi(t) = 0.25 + 0.22t$, tilt $\tau = 0.5$, depth shading, midrib spline curling with power 1.6 |
+| **Sacred Geometry Halos** | Celestial rotating concentric halo rings behind the blooming lily with additive aura glow |
+| **Additive Bloom Glow** | 10x smoothscale downsample + additive blit (`lighter` / `pygame.BLEND_RGB_ADD`) replicating cinematic bloom |
+| **Parametric Heart Curve** | `45` evenly spaced points ($t \in [0, 2\pi]$): $x(t) = 16\sin^3(t)$, $y(t) = -(13\cos t - 5\cos 2t - 2\cos 3t - \cos 4t)$ |
+| **Heart → Butterfly Morph** | Smoothstep interpolation between heart curve and butterfly silhouette as ring scale expands |
+| **Wing-Flapping Kinematics** | Pre-rendered `256×256` neon-pink sprites with per-butterfly horizontal fold $|\cos(t \cdot \text{speed} + \text{phase})|$ |
+| **Interactive 3D Parallax** | Responsive mouse & touch movement subtly shifts camera perspective on the 3D lily in real time |
+| **Background Soundtrack** | Persistent `<audio>` stream (`dil-kashi-tumse-hai.mp3`) with autoplay & first-interaction unlock |
 
 ---
 
@@ -47,62 +54,30 @@ As soon as anyone opens the website, it automatically begins from **Frame 0** in
 
 ```text
 BUTTERFLY-ARTWORK/
-├── app.py                          # Production Flask server ('/' & '/health')
-├── requirements.txt                # Minimal web dependencies (Flask)
+├── app.py                          # Flask server with routing ('/', '/lily', '/butterfly', '/health')
+├── requirements.txt                # Web dependencies (Flask)
 ├── templates/
-│   └── index.html                  # Full-viewport semantic HTML5 shell + persistent audio + Replay button
+│   └── index.html                  # Full-viewport semantic shell, artwork switcher & audio player
 ├── static/
 │   ├── audio/
-│   │   └── dil-kashi-tumse-hai.mp3 # Background soundtrack
+│   │   └── dil-kashi-tumse-hai.mp3 # High-bitrate background soundtrack
 │   ├── css/
-│   │   └── style.css               # 100vw × 100vh lock, #080004 void canvas & responsive styles
+│   │   └── style.css               # Void canvas lock, responsive typography & frosted glass switcher
 │   └── js/
-│       └── animation.js            # 60/120/144Hz deltaTime-normalized Canvas engine + audio controller
+│       ├── lily.js                 # 3D Pointillism Lily generative engine (lilyum.py port)
+│       ├── butterfly.js            # Neon butterfly heart-tunnel engine (butterfly_tunnel.py port)
+│       └── animation.js            # Orchestrator, audio manager, switcher & interaction controller
 └── python/
-    ├── butterfly_tunnel.py         # Standalone Pygame desktop edition of Love.exe
-    ├── lilyum.py                   # Pointillism Lily generative Pygame + NumPy animation
-    └── requirements-desktop.txt    # Desktop dependencies (pygame, numpy)
+    ├── butterfly_tunnel.py         # Standalone Pygame desktop edition of Butterfly Tunnel
+    ├── lilyum.py                   # Standalone Pygame + NumPy edition of Pointillism Lily
+    └── requirements-desktop.txt    # Desktop Python dependencies (pygame, numpy)
 ```
-
----
-
-## 🗺️ Project Roadmap
-
-```mermaid
-flowchart LR
-    P1["Phase 1: Core Math & State Machine\n(Heart Curve + BUILD/TUNNEL)"] --> P2["Phase 2: Neon Butterfly Renderer\n(Sprite Glow + Wing Flap + Morph)"]
-    P2 --> P3["Phase 3: Full-Screen Flask Web App\n(Responsive DPI + Persistent Audio)"]
-    P3 --> P4["Phase 4: Cloud Publishing\n(GitHub Repo + Vercel Production URL)"]
-    P4 --> P5["Phase 5: Interactive Extensions\n(Theme Presets + Loop Capture)"]
-```
-
-### Milestone Checklist
-
-- [x] **Phase 1 — Parametric Curves & State Machine**
-  - [x] 45-point clockwise parametric heart curve starting at the top-center dip
-  - [x] `BUILD` ring-tracing loop (`[0.45, 1.4, 3.4, 8.2, 19.5]`) with `deltaTime` normalization
-  - [x] Infinite `TUNNEL` exponential expansion & seamless `150.0 → 0.05` recycling
-- [x] **Phase 2 — Visual Engine & Python Art Suite**
-  - [x] Pre-rendered offscreen neon-pink butterfly sprite with radial magenta aura
-  - [x] Heart-to-butterfly silhouette morphing on outer expanding rings
-  - [x] Additive blending (`lighter` / `BLEND_RGBA_ADD`) & twinkling stardust particles
-  - [x] Standalone Python Pygame scripts ([`butterfly_tunnel.py`](python/butterfly_tunnel.py) & [`lilyum.py`](python/lilyum.py))
-- [x] **Phase 3 — Production Flask Web App & Audio**
-  - [x] Clean Flask routing (`/` and `/health`) in [`app.py`](app.py)
-  - [x] High-DPI (`devicePixelRatio`) responsive canvas & `R` / corner-icon Replay support
-  - [x] Integrated looping background MP3 (`static/audio/dil-kashi-tumse-hai.mp3`) with zero visible controls
-- [x] **Phase 4 — GitHub & Vercel Deployment**
-  - [x] Published repository on GitHub (`krrish-codes-it/BUTTERFLY-ARTWORK`)
-  - [x] Renamed Vercel project & deployed live production website at [aisha-butterfly-artwork-by-krrish.vercel.app](https://aisha-butterfly-artwork-by-krrish.vercel.app)
-- [ ] **Phase 5 — Future Enhancements**
-  - [ ] URL query presets for custom neon color palettes (`?theme=violet|cyan|gold`)
-  - [ ] Exportable WebM/GIF loop capture mode directly from the browser
 
 ---
 
 ## 🚀 Quick Start
 
-### 1. Run the Web App Locally (Flask)
+### 1. Run the Web Application Locally (Flask)
 
 ```bash
 git clone https://github.com/krrish-codes-it/BUTTERFLY-ARTWORK.git
@@ -115,18 +90,21 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Open `http://127.0.0.1:5050` in your browser. Press **`R`** (or click the subtle bottom-right replay icon) anytime to restart the animation from **Frame 0**.
+Open `http://127.0.0.1:5050` in your browser.
+- Press **`R`** to replay the blooming animation from Frame 0.
+- Press **`Space`** to pause/resume.
+- Click **`🌸 Lilyum`** or **`🦋 Butterflies`** in the top navigation pill to switch artworks instantly.
 
 ### 2. Run the Desktop Python Animations (Pygame)
 
 ```bash
 pip install -r python/requirements-desktop.txt
 
-# Love.exe Butterfly Heart Tunnel (Pygame)
-python python/butterfly_tunnel.py
-
-# Pointillism Lily Animation (Pygame + NumPy)
+# Run Pointillism Lily (Pygame + NumPy)
 python python/lilyum.py
+
+# Run Butterfly Heart Tunnel (Pygame)
+python python/butterfly_tunnel.py
 ```
 
 ---
